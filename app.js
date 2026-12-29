@@ -84,16 +84,31 @@ function mesVoix(){$('mesvoix').replaceChildren(...VOIX.map(v=>{
  return el('div',{className:'sons vx'},b,x)}));dessin()}
 let prise=null; // enregistrement en cours
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const BLOQUE='Le micro est bloqué. '+(IOS?'Ferme complètement l’appli et rouvre-la, puis touche «\u00a0Autoriser\u00a0». Si rien ne s’affiche\u00a0: Réglages de l’iPhone, Safari, Microphone, puis Autoriser.':'Appuie longtemps sur l’icône de l’appli, puis Infos, Autorisations, Micro, Autoriser. Fais de même pour Chrome, puis réessaie.');
-function micro(msg=''){$('micro').innerHTML='<button class="large" id="enr">Enregistrer ma voix</button><p class="petit" id="mm"></p>';
+const BLOQUE='Le micro est bloqué. '+(IOS?'Ferme complètement l’appli et rouvre-la, puis touche «\u00a0Autoriser\u00a0». Si rien ne s’affiche\u00a0: Réglages de l’iPhone, Apps, Safari, Microphone, puis Autoriser.':'Appuie longtemps sur l’icône de l’appli, puis Infos, Autorisations, Micro, Autoriser. Fais de même pour Chrome, puis réessaie.');
+function micro(msg='',aide=false){$('micro').innerHTML='<button class="large" id="enr">Enregistrer ma voix</button><p class="petit" id="mm"></p><label class="imp" for="fic">Importer un enregistrement</label><input type="file" id="fic" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac"><details id="aide"><summary>Le micro ne marche pas\u00a0? Utilise le Dictaphone</summary><ol><li>Ouvre l’appli <b>Dictaphone</b> du téléphone et enregistre ta chanson.</li><li>Touche l’enregistrement, puis <b>…</b> ou Partager, puis <b>Enregistrer dans Fichiers</b>.</li><li>Reviens ici, touche <b>Importer un enregistrement</b>, puis <b>Choisir le fichier</b>.</li></ol></details>';
+ $('fic').onchange=()=>{const f=$('fic').files[0];if(f)importer(f)};if(aide)$('aide').open=true;
  $('mm').textContent=msg||(VOIX.length?'':'Chante une fois, l’appli rejoue ta voix en boucle. Elle reste dans ton téléphone.');$('enr').onclick=enregistrer}
-async function enregistrer(){
+async function lire(blob){
+ const brut=await blob.arrayBuffer(),dec=(c,b)=>new Promise((ok,no)=>{const p=c.decodeAudioData(b,ok,no);p?.then?.(ok,no)}),C=window.OfflineAudioContext||window.webkitOfflineAudioContext;let d;
+ try{d=await dec(new C(1,1,22050),brut.slice(0))}catch(e){const c=new(window.AudioContext||window.webkitAudioContext)();try{d=await dec(c,brut)}finally{c.close().catch(()=>{})}}
+ const q=d.sampleRate/22050,n=Math.min(Math.floor(d.length/q),MAX*22050),x=new Float32Array(n);
+ for(let c=0;c<d.numberOfChannels;c++){const y=d.getChannelData(c);for(let i=0;i<n;i++){const t=i*q,k=t|0,f=t-k;x[i]+=(y[k]*(1-f)+(y[k+1]||0)*f)/d.numberOfChannels}}
+ return new Promise((ok,no)=>{const k=new Worker('son.js');k.onmessage=e=>{k.terminate();ok(e.data.boucle)};k.onerror=e=>{k.terminate();no(e)};k.postMessage({brut:x},[x.buffer])})}
+async function importer(f){essaiMicro++;prise=null;if(mode!=='repos')stop();if(f.size>3e8)return micro('Ce fichier est trop gros. Choisis un enregistrement de moins de 5 minutes.');
+ $('micro').innerHTML='<p>Je prépare ta voix…</p>';
+ try{const son=await lire(f);if(!son)return micro('Je n’ai rien entendu dans ce fichier.');verifier(son,f.name.replace(/\.[^.]+$/,''))}
+ catch(e){micro('Ce fichier n’a pas pu être lu. Choisis un enregistrement du Dictaphone, en m4a, mp3 ou wav.',true)}}
+let essaiMicro=0;
+async function enregistrer(){const moi=++essaiMicro;
  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return micro('Ce navigateur ne permet pas d’enregistrer. Essaie avec Safari sur iPhone ou Chrome sur Android.');
  if(mode!=='repos')stop();prise={};$('enr').disabled=true;$('mm').textContent='Autorise le micro si le téléphone le demande.';
  let flux;
+ // Sur iPhone, la demande reste parfois sans réponse : on propose une autre voie sans l'interrompre
+ const lent=setTimeout(()=>{if(moi!==essaiMicro||!$('enr'))return;prise=null;$('enr').disabled=false;$('mm').textContent='Le téléphone ne répond pas. Ferme l’appli complètement et rouvre-la, ou utilise le Dictaphone ci-dessous.';$('aide').open=true},9000);
  const refus=e=>e.name==='NotAllowedError'||e.name==='SecurityError',demander=a=>navigator.mediaDevices.getUserMedia({audio:a});
  try{try{flux=await demander({echoCancellation:false,noiseSuppression:false,autoGainControl:true})}catch(e){if(refus(e))throw e;flux=await demander(true)}}
- catch(e){prise=null;return micro(refus(e)?BLOQUE:e.name==='NotFoundError'?'Aucun micro trouvé.':'Le micro n’est pas disponible. Termine tout appel en cours, ferme les autres applis, puis réessaie.')}
+ catch(e){clearTimeout(lent);if(moi!==essaiMicro)return;prise=null;return micro((refus(e)?BLOQUE:e.name==='NotFoundError'?'Aucun micro trouvé.':'Le micro n’est pas disponible. Termine tout appel en cours, ferme les autres applis, puis réessaie.')+' (code\u00a0: '+e.name+')',true)}
+ clearTimeout(lent);if(moi!==essaiMicro)return flux.getTracks().forEach(t=>t.stop());
  let r;try{r=new MediaRecorder(flux)}catch(e){flux.getTracks().forEach(t=>t.stop());prise=null;return micro('L’enregistrement n’a pas pu démarrer.')}
  const bouts=[],t0=Date.now();prise={};let jeter=false,veilleur=null;
  navigator.wakeLock?.request('screen').then(v=>{if(prise)veilleur=v;else v.release()}).catch(()=>{});
@@ -109,17 +124,15 @@ if($('chr'))$('chr').textContent=mmss(s);if(s>=MAX)fin()},150);
  r.ondataavailable=e=>{if(e.data.size)bouts.push(e.data)};
  r.onstop=async()=>{clearInterval(h);ctx?.close().catch(()=>{});flux.getTracks().forEach(t=>t.stop());veilleur?.release().catch(()=>{});prise=null;
   if(jeter)return micro();$('micro').innerHTML='<p>Je prépare ta voix…</p>';
-  try{const brut=await new Blob(bouts,{type:r.mimeType}).arrayBuffer(),C=window.OfflineAudioContext||window.webkitOfflineAudioContext,d=await new C(1,1,22050).decodeAudioData(brut),x=new Float32Array(d.length);
-   for(let c=0;c<d.numberOfChannels;c++){const y=d.getChannelData(c);for(let i=0;i<x.length;i++)x[i]+=y[i]/d.numberOfChannels}
-   const son=await new Promise((ok,no)=>{const k=new Worker('son.js');k.onmessage=e=>{k.terminate();ok(e.data.boucle)};k.onerror=e=>{k.terminate();no(e)};k.postMessage({brut:x},[x.buffer])});
-   if(!son)return micro('Je n’ai rien entendu. Rapproche-toi du téléphone et réessaie.');verifier(son)}
-  catch(e){micro('Cet enregistrement n’a pas pu être lu. Réessaie.')}};
- r.start(1000)}
-function verifier(son){const u=URL.createObjectURL(new Blob([son],{type:'audio/wav'})),n=VOIX.length+1;
+  try{const son=await lire(new Blob(bouts,{type:r.mimeType}));
+   if(!son)return micro('Je n’ai rien entendu. Vérifie que la barre orange bouge quand tu chantes, ou utilise le Dictaphone.',true);verifier(son)}
+  catch(e){micro('Cet enregistrement n’a pas pu être lu. Réessaie, ou utilise le Dictaphone.',true)}};
+ r.start()}
+function verifier(son,titre=''){const u=URL.createObjectURL(new Blob([son],{type:'audio/wav'})),n=VOIX.length+1;
  $('micro').innerHTML='<form class="pan" id="gf"><p><b>Écoute, puis garde ou recommence.</b></p><audio controls id="essai"></audio><label for="gn">Nom de la chanson</label><input id="gn" maxlength="40" autocomplete="off"><button class="large">Garder</button><button type="button" class="lien" id="re">Effacer et recommencer</button><p class="petit" id="gm"></p></form>';
- $('essai').src=u;$('gn').value='Ma voix '+n;$('essai').onplay=()=>{if(mode!=='repos')stop()};
+ $('essai').src=u;$('gn').value=(titre||'Ma voix '+n).slice(0,40);$('essai').onplay=()=>{if(mode!=='repos')stop()};
  const fini=m=>{$('essai').pause();URL.revokeObjectURL(u);micro(m)};
- $('re').onclick=()=>{fini();enregistrer()};
+ $('re').onclick=()=>{fini();if(!titre)enregistrer()};
  $('gf').onsubmit=async e=>{e.preventDefault();const v={id:Date.now(),nom:$('gn').value.trim()||'Ma voix '+n,duree:(son.byteLength-44)/44100-2,son};
   try{await base('readwrite',s=>s.put(v))}catch(e){return $('gm').textContent='Pas assez de place dans le téléphone pour garder cet enregistrement.'}
   navigator.storage?.persist?.().catch(()=>{});VOIX.push({id:v.id,nom:v.nom,duree:v.duree});fini('Gardé. Touche son nom pour lancer ta voix en boucle.');mesVoix()}}
