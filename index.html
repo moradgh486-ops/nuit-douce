@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Nuit Douce</title>
-<meta name="claude:search" content="Une appli pour les réveils nocturnes d'un bébé : un bouton à toucher quand il se réveille, des gestes pour le rendormir, un journal des nuits, des sons doux, des berceuses, une minuterie et une veilleuse rouge. Un ourson endormi sous la lune, dans des tons sombres et chauds. Aussi appelée suivi du sommeil de bébé ou machine à bruit blanc.\">
-<meta name="description" content="Rendormir bébé quand il se réveille la nuit, et suivre ses réveils.">
+<meta name="claude:search" content="Une appli de sons pour endormir un bébé : bruits doux (chut, cœur, pluie, vagues, sèche-cheveux, ronron), berceuses et comptines françaises à la boîte à musique, minuterie qui s’éteint en douceur et veilleuse beige. Un ourson endormi sous la lune, dans des tons sombres et chauds. Aussi appelée machine à bruit blanc ou boîte à musique.">
+<meta name="description" content="Des sons doux, des berceuses et des comptines pour endormir bébé.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#2b1019">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nuit Douce"><meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -37,60 +37,30 @@
   <div><h1>Nuit Douce</h1><p id="etat" aria-live="polite">Choisis un son, puis lance-le.</p></div>
   <button id="jouer" aria-label="Lancer le son"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="ico" d="M8 5v14l11-7z"/></svg></button>
  </div>
- <div id="reveil"></div>
-</section>
-
-<section><h2>Ses nuits</h2>
- <div id="journal"></div>
- <button class="lien" id="aj" aria-expanded="false" aria-controls="ajf">Ajouter un réveil oublié</button>
- <form id="ajf" hidden><label for="ajh">Heure du réveil<input type="time" id="ajh" required></label><label for="ajd">Durée en minutes<input type="number" id="ajd" inputmode="numeric" min="1" max="240" value="15" required></label><button class="large">Ajouter à cette nuit</button></form>
- <button class="lien" id="cop">Copier le journal, pour le médecin par exemple</button><p class="petit" id="copm" aria-live="polite"></p>
-</section>
-
-<section><h2>Le son</h2>
- <div class="sons" id="bruits"></div>
- <h3>Berceuses à la boîte à musique</h3>
- <div class="sons" id="airs"></div>
 </section>
 
 <section><h2 id="hm">S’arrête au bout de</h2>
  <div class="seg" id="min" role="group" aria-labelledby="hm"></div>
- <p class="petit">Le son baisse tout doucement à la fin, pour ne pas la réveiller.</p>
  <button class="large" id="vl">Allumer la veilleuse</button>
- <p class="petit">Une lueur rouge très douce sur tout l’écran.</p>
 </section>
 
-<section><h2>Pourquoi elle se réveille</h2>
- <p>Tous les bébés se réveillent plusieurs fois par nuit, entre deux cycles de sommeil. Le but n’est pas de supprimer ces réveils, mais de l’aider à se rendormir. Choisis son âge.</p>
- <div class="seg" id="age" role="group" aria-label="Son âge"></div>
- <ul class="regles" id="conseils"></ul>
+<section><h2>Bruits doux</h2>
+ <div class="sons" id="bruits"></div>
 </section>
 
-<section><h2>Le rituel du soir</h2>
- <p>Les mêmes gestes, dans le même ordre, chaque soir. C’est la répétition qui l’aide à comprendre que la nuit arrive.</p>
- <ul id="rituel"></ul>
+<section><h2>Berceuses</h2>
+ <div class="sons" id="berceuses"></div>
 </section>
 
-<section><h2>Si elle pleure sans s’arrêter</h2>
- <p>Tu n’en peux plus ? Pose-la sur le dos dans son lit, sors de la pièce, respire et appelle un proche. Ne secoue jamais un bébé.</p>
- <p class="tel"><b>Allo Parents Bébé</b> <a href="tel:0800003456">0 800 00 34 56</a><span>Appel gratuit, en semaine, pour les parents d’enfants de 0 à 3 ans.</span></p>
-</section>
-
-<section><h2>Pour dormir en sécurité</h2>
- <ul class="regles">
-  <li><b>Toujours sur le dos</b>, à plat, dans son propre lit.</li>
-  <li><b>Une turbulette</b> à sa taille. Ni couette, ni oreiller, ni peluche.</li>
-  <li><b>Une chambre entre 18 et 20 °C.</b></li>
-  <li><b>Le téléphone à plus de 2 mètres du lit</b>, au volume le plus bas qui suffit : tu dois pouvoir parler tout bas par-dessus.</li>
- </ul>
- <p><b>Appelle le médecin</b> si elle a de la fièvre, surtout avant 3 mois, si elle mange moins que d’habitude, si elle vomit ou si ses pleurs te semblent différents. En cas d’urgence, fais le 15 ou le 112.</p>
- <p class="petit">Repères : ameli.fr et sante.gouv.fr. Cette appli ne remplace pas un avis médical.</p>
+<section><h2>Comptines</h2>
+ <div class="sons" id="comptines"></div>
+ <p class="petit fin">Pose le téléphone à plus de 2 mètres du lit, au volume le plus bas qui suffit.</p>
 </section>
 </main>
 
 <div id="veille" role="dialog" aria-modal="true" aria-label="Veilleuse" hidden>
  <i id="lueur"></i>
- <div id="vcmd"><p id="vet"></p><label for="lum">Lumière</label><input type="range" id="lum" min="8" max="100" value="35"><button class="large" id="vx">Éteindre la veilleuse</button><p class="petit">Touche l’écran pour cacher ou montrer ces réglages.</p></div>
+ <div id="vcmd"><p id="vet"></p><label for="lum">Lumière</label><input type="range" id="lum" min="8" max="100" value="70"><button class="large" id="vx">Éteindre la veilleuse</button><p class="petit">Touche l’écran pour cacher ou montrer ces réglages.</p></div>
 </div>
 <audio id="au" preload="auto"></audio>
 <script src="app.js"></script>

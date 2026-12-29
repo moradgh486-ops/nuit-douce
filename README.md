@@ -1,7 +1,8 @@
 # Nuit Douce
 
-Appli autonome pour apaiser un bébé et suivre ses réveils la nuit : sons, berceuses, minuterie, veilleuse, journal des réveils. Elle ne dépend d'aucun autre dossier et marche sans connexion.
+Appli pour endormir un bébé : bruits doux, berceuses et comptines à la boîte à musique, minuterie, veilleuse beige. Elle marche sans connexion.
 
-- `son.js` fabrique les sons dans le téléphone, sans fichier audio.
-- Le journal reste dans le navigateur du téléphone.
+https://moradgh486-ops.github.io/nuit-douce/
+
+- `son.js` fabrique les sons dans le téléphone, sans fichier audio. Les airs sont traditionnels ou du domaine public ; partitions suivies : Wikipédia et apprendrelaflute.com.
 - Après chaque changement, lancer `python3 version.py`.
