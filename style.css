@@ -42,3 +42,4 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--co)}
 .lien{display:block;min-height:46px;padding:6px 0;text-decoration:underline;text-underline-offset:4px}
 #mesvoix{display:grid;gap:10px}.sons.vx{grid-template-columns:minmax(0,1fr) auto}.vx span{overflow-wrap:anywhere}.vx small{display:block;font-size:14px;font-weight:500}.sons .sup{display:block;background:none;font-size:15px;font-weight:500;padding:0 4px;color:var(--mut);text-decoration:underline}
 #mesvoix:not(:empty)+#micro .large#enr{margin-top:14px}#mesvoix:empty+#micro #enr{margin-top:0}
+.niv{height:12px;margin-top:10px;border-radius:6px;background:var(--bas);overflow:hidden}.niv i{display:block;height:100%;width:0;background:var(--co);border-radius:6px;transition:width .15s}

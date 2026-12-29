@@ -83,23 +83,31 @@ function mesVoix(){$('mesvoix').replaceChildren(...VOIX.map(v=>{
   if(S.son==='voix:'+v.id){if(mode!=='repos')stop();S.son='chut';garder();fabrique()}mesVoix();dessin()};
  return el('div',{className:'sons vx'},b,x)}));dessin()}
 let prise=null; // enregistrement en cours
-const session=t=>{try{if(navigator.audioSession)navigator.audioSession.type=t}catch(e){}}; // iPhone : garde le son sur le haut-parleur
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const BLOQUE='Le micro est bloqué. '+(IOS?'Ferme complètement l’appli et rouvre-la, puis touche «\u00a0Autoriser\u00a0». Si rien ne s’affiche\u00a0: Réglages de l’iPhone, Safari, Microphone, puis Autoriser.':'Appuie longtemps sur l’icône de l’appli, puis Infos, Autorisations, Micro, Autoriser. Fais de même pour Chrome, puis réessaie.');
 function micro(msg=''){$('micro').innerHTML='<button class="large" id="enr">Enregistrer ma voix</button><p class="petit" id="mm"></p>';
  $('mm').textContent=msg||(VOIX.length?'':'Chante une fois, l’appli rejoue ta voix en boucle. Elle reste dans ton téléphone.');$('enr').onclick=enregistrer}
 async function enregistrer(){
  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return micro('Ce navigateur ne permet pas d’enregistrer. Essaie avec Safari sur iPhone ou Chrome sur Android.');
  if(mode!=='repos')stop();prise={};$('enr').disabled=true;$('mm').textContent='Autorise le micro si le téléphone le demande.';
- let flux;session('play-and-record');
- try{flux=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}})}
- catch(e){prise=null;session('playback');return micro(e.name==='NotAllowedError'?'Le micro est bloqué. Autorise-le pour ce site dans les réglages du téléphone, puis réessaie.':e.name==='NotFoundError'?'Aucun micro trouvé.':'Le micro n’est pas disponible. Une autre appli l’utilise peut-être.')}
- let r;try{r=new MediaRecorder(flux)}catch(e){flux.getTracks().forEach(t=>t.stop());prise=null;session('playback');return micro('L’enregistrement n’a pas pu démarrer.')}
+ let flux;
+ const refus=e=>e.name==='NotAllowedError'||e.name==='SecurityError',demander=a=>navigator.mediaDevices.getUserMedia({audio:a});
+ try{try{flux=await demander({echoCancellation:false,noiseSuppression:false,autoGainControl:true})}catch(e){if(refus(e))throw e;flux=await demander(true)}}
+ catch(e){prise=null;return micro(refus(e)?BLOQUE:e.name==='NotFoundError'?'Aucun micro trouvé.':'Le micro n’est pas disponible. Termine tout appel en cours, ferme les autres applis, puis réessaie.')}
+ let r;try{r=new MediaRecorder(flux)}catch(e){flux.getTracks().forEach(t=>t.stop());prise=null;return micro('L’enregistrement n’a pas pu démarrer.')}
  const bouts=[],t0=Date.now();prise={};let jeter=false,veilleur=null;
  navigator.wakeLock?.request('screen').then(v=>{if(prise)veilleur=v;else v.release()}).catch(()=>{});
- $('micro').innerHTML='<div class="pan"><p class="rec"><i></i>Je t’écoute</p><div class="chrono" id="chr">0:00</div><button class="large" id="arr">Terminer</button><button class="lien" id="ann">Annuler</button></div>';
+ $('micro').innerHTML='<div class="pan"><p class="rec"><i></i>Je t’écoute</p><div class="chrono" id="chr">0:00</div><div class="niv"><i id="niv"></i></div><p class="petit" id="ent"></p><button class="large" id="arr">Terminer</button><button class="lien" id="ann">Annuler</button></div>';
  const fin=()=>{if(r.state!=='inactive')r.stop()};$('arr').onclick=fin;$('ann').onclick=()=>{jeter=true;fin()};$('arr').focus();
- const h=setInterval(()=>{const s=(Date.now()-t0)/1e3;if($('chr'))$('chr').textContent=mmss(s);if(s>=MAX)fin()},250);
+ // La barre bouge quand le micro entend ; sinon l'appli prévient tout de suite
+ const piste=flux.getAudioTracks()[0];let ctx=null,an=null,entendu=0;const tp=new Float32Array(1024);
+ try{ctx=new(window.AudioContext||window.webkitAudioContext)();an=ctx.createAnalyser();an.fftSize=1024;ctx.createMediaStreamSource(flux).connect(an);ctx.resume().catch(()=>{})}catch(e){an=null}
+ const h=setInterval(()=>{const s=(Date.now()-t0)/1e3;
+  if(an&&ctx.state==='running'&&$('niv')){an.getFloatTimeDomainData(tp);let m=0;for(const v of tp)m=Math.max(m,Math.abs(v));if(m>.004)entendu=Date.now();$('niv').style.width=Math.min(100,Math.sqrt(m)*130)+'%'}
+  if($('ent')){const t=piste.muted?'Le téléphone a coupé le micro. Termine tout appel en cours et vérifie que le micro est autorisé.':an&&ctx.state==='running'&&Date.now()-(entendu||t0)>4000?'Je n’entends rien. Rapproche-toi du micro, en bas du téléphone.':'';if($('ent').textContent!==t)$('ent').textContent=t}
+if($('chr'))$('chr').textContent=mmss(s);if(s>=MAX)fin()},150);
  r.ondataavailable=e=>{if(e.data.size)bouts.push(e.data)};
- r.onstop=async()=>{clearInterval(h);flux.getTracks().forEach(t=>t.stop());veilleur?.release().catch(()=>{});prise=null;session('playback');
+ r.onstop=async()=>{clearInterval(h);ctx?.close().catch(()=>{});flux.getTracks().forEach(t=>t.stop());veilleur?.release().catch(()=>{});prise=null;
   if(jeter)return micro();$('micro').innerHTML='<p>Je prépare ta voix…</p>';
   try{const brut=await new Blob(bouts,{type:r.mimeType}).arrayBuffer(),C=window.OfflineAudioContext||window.webkitOfflineAudioContext,d=await new C(1,1,22050).decodeAudioData(brut),x=new Float32Array(d.length);
    for(let c=0;c<d.numberOfChannels;c++){const y=d.getChannelData(c);for(let i=0;i<x.length;i++)x[i]+=y[i]/d.numberOfChannels}
@@ -131,6 +139,6 @@ $('veille').onclick=e=>{if(e.target.closest('#vcmd'))return montrer();if($('vcmd
 document.addEventListener('keydown',e=>{if($('veille').hidden)return;if(e.key==='Escape')eteindre();else{montrer();if(e.key==='Tab'){e.preventDefault();(document.activeElement===$('vx')?$('lum'):$('vx')).focus()}}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(!$('veille').hidden)eveil();pas()});
 
-session('playback');dessin();micro();fabrique();chargerVoix();
+dessin();micro();fabrique();chargerVoix();
 if('serviceWorker'in navigator&&location.protocol==='https:'&&self===top)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
