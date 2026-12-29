@@ -61,9 +61,18 @@ for(const n in AIRS)SONS[n]=()=>boite(n);
 function wav(x){const b=new ArrayBuffer(44+x.length*2),v=new DataView(b),s=(o,t)=>{for(let i=0;i<4;i++)v.setUint8(o+i,t.charCodeAt(i))};
  s(0,'RIFF');v.setUint32(4,36+x.length*2,true);s(8,'WAVE');s(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,SR,true);v.setUint32(28,SR*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,'data');v.setUint32(40,x.length*2,true);
  const d=new Int16Array(b,44);for(let i=0;i<x.length;i++)d[i]=Math.max(-1,Math.min(1,x[i]))*32767;return b}
+const fondu=x=>{const f=tab(FIN*SR);for(let i=0;i<f.length;i++)f[i]=x[i%x.length]*(1-i/f.length)**2;return wav(f)};
+// Voix enregistrée : silences des bords coupés, volume égalisé, deux secondes de calme avant de recommencer. Rend null si on n'entend rien.
+function voix(x){x=haut(x,70);const P=SR*.02|0,e=[];for(let i=0;i+P<=x.length;i+=P){let s=0;for(let j=0;j<P;j++)s+=x[i+j]**2;e.push(Math.sqrt(s/P))}
+ const m=e.reduce((a,b)=>Math.max(a,b),0);if(m<.004)return null;const seuil=m*.06,a=e.findIndex(v=>v>seuil),b=e.findLastIndex?e.findLastIndex(v=>v>seuil):e.length-1-[...e].reverse().findIndex(v=>v>seuil);
+ const d=Math.max(0,a*P-SR*.15|0),f=Math.min(x.length,(b+1)*P+SR*.4|0),y=x.slice(d,f),B=SR*.08|0;let s=0;for(const v of y)s+=v*v;
+ const g=Math.min(25,.13/Math.sqrt(s/y.length));for(let i=0;i<y.length;i++)y[i]=Math.tanh(y[i]*g)*lisse(i/B)*lisse((y.length-1-i)/B);
+ const z=tab(y.length+2*SR);z.set(y);return wav(z)}
+function rejouer(b){const d=new Int16Array(b,44),x=tab(d.length);for(let i=0;i<d.length;i++)x[i]=d[i]/32767;return{boucle:b,fin:fondu(x)}}
 function fabriquer(nom){const x=norme(SONS[nom](),.13);
  let m=0;for(const v of x)m=Math.max(m,Math.abs(v));if(m>.95)for(let i=0;i<x.length;i++)x[i]=Math.tanh(x[i]); // jamais de crête brutale
- const f=tab(FIN*SR);for(let i=0;i<f.length;i++)f[i]=x[i%x.length]*(1-i/f.length)**2;
- return{boucle:wav(x),fin:wav(f)}}
-if(typeof self!=='undefined'&&typeof importScripts==='function')onmessage=e=>{const r=fabriquer(e.data);postMessage({nom:e.data,...r},[r.boucle,r.fin])};
-if(typeof module!=='undefined')module.exports={SONS,AIRS,lire,fabriquer,SR,FIN};
+ return{boucle:wav(x),fin:fondu(x)}}
+if(typeof self!=='undefined'&&typeof importScripts==='function')onmessage=({data:q})=>{
+ if(q.brut){const b=voix(q.brut);return postMessage({boucle:b},b?[b]:[])}
+ const r=q.boucle?rejouer(q.boucle):fabriquer(q.nom);postMessage({nom:q.nom,...r},[r.boucle,r.fin])};
+if(typeof module!=='undefined')module.exports={SONS,AIRS,lire,fabriquer,voix,rejouer,SR,FIN};

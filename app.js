@@ -21,9 +21,11 @@ const COMPTINES=[['suite2','Toutes les comptines à la suite',suite],...[['jacqu
 const TOUS=[...BRUITS,...BERCEUSES,...COMPTINES],MIN=[10,20,30,60];
 const S={son:'chut',min:30,beige:70}; // les réveils notés dans l'ancienne version (rv) restent enregistrés, sans être affichés
 try{Object.assign(S,JSON.parse(localStorage.getItem('hdodo'))||{})}catch(e){}
-if(!TOUS.some(s=>s[0]===S.son))S.son='chut';if(!MIN.includes(S.min))S.min=30;
+let VOIX=[]; // [{id,nom,duree}], le son lui-même reste dans IndexedDB
+const estVoix=()=>S.son.startsWith('voix:');
+if(typeof S.son!=='string'||(!estVoix()&&!TOUS.some(s=>s[0]===S.son)))S.son='chut';if(!MIN.includes(S.min))S.min=30;
 const garder=()=>{try{localStorage.setItem('hdodo',JSON.stringify(S))}catch(e){}};
-const nom=()=>TOUS.find(s=>s[0]===S.son)[1];
+const nom=()=>estVoix()?VOIX.find(v=>'voix:'+v.id===S.son)?.nom||'Ma voix':TOUS.find(s=>s[0]===S.son)[1];
 
 // --- lecteur : repos | attente | boucle | fin
 let mode='repos',arret=0,pret=null,w=null,mot='',essai=0;
@@ -31,8 +33,10 @@ function ouvrier(){if(w)w.terminate();w=new Worker('son.js');
  w.onmessage=e=>{const u=b=>URL.createObjectURL(new Blob([b],{type:'audio/wav'}));if(pret)for(const x of[pret.boucle,pret.fin])URL.revokeObjectURL(x);
   pret={nom:e.data.nom,boucle:u(e.data.boucle),fin:u(e.data.fin)};if(mode==='attente'&&pret.nom===S.son)boucle()};
  w.onerror=()=>{if(mode==='attente'){mode='repos';mot='Le son n’a pas pu se préparer. Recharge l’appli.';dessin()}}}
-const fabrique=()=>{ouvrier();w.postMessage(S.son)};
-function lancer(){mot='';arret=Date.now()+S.min*6e4;if(pret?.nom===S.son)return boucle();mode='attente';silence();if(!w)fabrique();dessin()}
+const fabrique=async()=>{ouvrier();const moi=w,n=S.son;if(!estVoix())return w.postMessage({nom:n});
+ let v=null;try{v=await base('readonly',s=>s.get(+n.slice(5)))}catch(e){}
+ if(w!==moi)return;if(v)w.postMessage({nom:n,boucle:v.son});else{S.son='chut';garder();if(mode==='attente')stop('Cet enregistrement n’est plus là.');fabrique();dessin()}};
+function lancer(){if(prise)return;mot='';arret=Date.now()+S.min*6e4;if(pret?.nom===S.son)return boucle();mode='attente';silence();if(!w)fabrique();dessin()}
 // Pendant la préparation, un silence garde l'autorisation de jouer donnée par le doigt (iPhone)
 function silence(){au.loop=true;au.src=muet;au.play().catch(()=>{})}
 const muet=(()=>{const n=4000,b=new Uint8Array(44+n).fill(128),v=new DataView(b.buffer),t=(o,s)=>[...s].forEach((c,i)=>b[o+i]=c.charCodeAt());t(0,'RIFF');v.setUint32(4,36+n,true);t(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);t(36,'data');v.setUint32(40,n,true);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))})();
@@ -60,9 +64,58 @@ function dessin(){const on=mode!=='repos',r=Math.max(0,Math.ceil((arret-Date.now
  for(const b of document.querySelectorAll('[data-min]'))b.setAttribute('aria-pressed',+b.dataset.min===S.min)}
 $('jouer').onclick=()=>mode==='repos'?lancer():stop();
 document.addEventListener('click',e=>{const s=e.target.closest('[data-son]'),m=e.target.closest('[data-min]');
- if(s){const change=S.son!==s.dataset.son;if(!change&&mode!=='repos')return;S.son=s.dataset.son;garder();if(change)fabrique();lancer()} // toucher un son le fait entendre tout de suite
+ if(s&&prise)return;
+ if(s){$('essai')?.pause();const change=S.son!==s.dataset.son;if(!change&&mode!=='repos')return;S.son=s.dataset.son;garder();if(change)fabrique();lancer()} // toucher un son le fait entendre tout de suite
  if(m){S.min=+m.dataset.min;garder();mot='';if(mode==='fin')lancer();else{arret=Date.now()+S.min*6e4;dessin()}}});
 setInterval(pas,1000);
+
+// --- ma voix
+function base(m,f){return new Promise((ok,no)=>{const o=indexedDB.open('nuitdouce',1);o.onupgradeneeded=()=>o.result.createObjectStore('voix',{keyPath:'id'});o.onerror=()=>no(o.error);
+ o.onsuccess=()=>{const t=o.result.transaction('voix',m),r=f(t.objectStore('voix'));t.oncomplete=()=>{o.result.close();ok(r.result)};t.onerror=t.onabort=()=>{o.result.close();no(t.error)}}})}
+const MAX=300,mmss=s=>(s/60|0)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const MIC='<path d="M12 8a4 4 0 0 1 8 0v8a4 4 0 0 1-8 0ZM7 15a9 9 0 0 0 18 0M16 24v4M11 28h10"/>';
+const el=(t,o={},...k)=>{const e=Object.assign(document.createElement(t),o);e.append(...k);return e};
+function mesVoix(){$('mesvoix').replaceChildren(...VOIX.map(v=>{
+ const b=el('button');b.dataset.son='voix:'+v.id;b.innerHTML=`<svg viewBox="0 0 32 32" aria-hidden="true">${MIC}</svg>`;b.append(el('span',{},v.nom,el('small',{textContent:mmss(v.duree)})));
+ const x=el('button',{className:'sup',textContent:'Supprimer'});x.setAttribute('aria-label','Supprimer '+v.nom);
+ x.onclick=async()=>{if(!x.dataset.ok){x.dataset.ok=1;x.textContent='Sûr ?';x.setAttribute('aria-label','Confirmer la suppression de '+v.nom);setTimeout(()=>{if(x.isConnected)mesVoix()},4000);return}
+  try{await base('readwrite',s=>s.delete(v.id))}catch(e){return}VOIX=VOIX.filter(y=>y!==v);
+  if(S.son==='voix:'+v.id){if(mode!=='repos')stop();S.son='chut';garder();fabrique()}mesVoix();dessin()};
+ return el('div',{className:'sons vx'},b,x)}));dessin()}
+let prise=null; // enregistrement en cours
+const session=t=>{try{if(navigator.audioSession)navigator.audioSession.type=t}catch(e){}}; // iPhone : garde le son sur le haut-parleur
+function micro(msg=''){$('micro').innerHTML='<button class="large" id="enr">Enregistrer ma voix</button><p class="petit" id="mm"></p>';
+ $('mm').textContent=msg||(VOIX.length?'':'Chante une fois, l’appli rejoue ta voix en boucle. Elle reste dans ton téléphone.');$('enr').onclick=enregistrer}
+async function enregistrer(){
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return micro('Ce navigateur ne permet pas d’enregistrer. Essaie avec Safari sur iPhone ou Chrome sur Android.');
+ if(mode!=='repos')stop();prise={};$('enr').disabled=true;$('mm').textContent='Autorise le micro si le téléphone le demande.';
+ let flux;session('play-and-record');
+ try{flux=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}})}
+ catch(e){prise=null;session('playback');return micro(e.name==='NotAllowedError'?'Le micro est bloqué. Autorise-le pour ce site dans les réglages du téléphone, puis réessaie.':e.name==='NotFoundError'?'Aucun micro trouvé.':'Le micro n’est pas disponible. Une autre appli l’utilise peut-être.')}
+ let r;try{r=new MediaRecorder(flux)}catch(e){flux.getTracks().forEach(t=>t.stop());prise=null;session('playback');return micro('L’enregistrement n’a pas pu démarrer.')}
+ const bouts=[],t0=Date.now();prise={};let jeter=false,veilleur=null;
+ navigator.wakeLock?.request('screen').then(v=>{if(prise)veilleur=v;else v.release()}).catch(()=>{});
+ $('micro').innerHTML='<div class="pan"><p class="rec"><i></i>Je t’écoute</p><div class="chrono" id="chr">0:00</div><button class="large" id="arr">Terminer</button><button class="lien" id="ann">Annuler</button></div>';
+ const fin=()=>{if(r.state!=='inactive')r.stop()};$('arr').onclick=fin;$('ann').onclick=()=>{jeter=true;fin()};$('arr').focus();
+ const h=setInterval(()=>{const s=(Date.now()-t0)/1e3;if($('chr'))$('chr').textContent=mmss(s);if(s>=MAX)fin()},250);
+ r.ondataavailable=e=>{if(e.data.size)bouts.push(e.data)};
+ r.onstop=async()=>{clearInterval(h);flux.getTracks().forEach(t=>t.stop());veilleur?.release().catch(()=>{});prise=null;session('playback');
+  if(jeter)return micro();$('micro').innerHTML='<p>Je prépare ta voix…</p>';
+  try{const brut=await new Blob(bouts,{type:r.mimeType}).arrayBuffer(),C=window.OfflineAudioContext||window.webkitOfflineAudioContext,d=await new C(1,1,22050).decodeAudioData(brut),x=new Float32Array(d.length);
+   for(let c=0;c<d.numberOfChannels;c++){const y=d.getChannelData(c);for(let i=0;i<x.length;i++)x[i]+=y[i]/d.numberOfChannels}
+   const son=await new Promise((ok,no)=>{const k=new Worker('son.js');k.onmessage=e=>{k.terminate();ok(e.data.boucle)};k.onerror=e=>{k.terminate();no(e)};k.postMessage({brut:x},[x.buffer])});
+   if(!son)return micro('Je n’ai rien entendu. Rapproche-toi du téléphone et réessaie.');verifier(son)}
+  catch(e){micro('Cet enregistrement n’a pas pu être lu. Réessaie.')}};
+ r.start(1000)}
+function verifier(son){const u=URL.createObjectURL(new Blob([son],{type:'audio/wav'})),n=VOIX.length+1;
+ $('micro').innerHTML='<form class="pan" id="gf"><p><b>Écoute, puis garde ou recommence.</b></p><audio controls id="essai"></audio><label for="gn">Nom de la chanson</label><input id="gn" maxlength="40" autocomplete="off"><button class="large">Garder</button><button type="button" class="lien" id="re">Effacer et recommencer</button><p class="petit" id="gm"></p></form>';
+ $('essai').src=u;$('gn').value='Ma voix '+n;$('essai').onplay=()=>{if(mode!=='repos')stop()};
+ const fini=m=>{$('essai').pause();URL.revokeObjectURL(u);micro(m)};
+ $('re').onclick=()=>{fini();enregistrer()};
+ $('gf').onsubmit=async e=>{e.preventDefault();const v={id:Date.now(),nom:$('gn').value.trim()||'Ma voix '+n,duree:(son.byteLength-44)/44100-2,son};
+  try{await base('readwrite',s=>s.put(v))}catch(e){return $('gm').textContent='Pas assez de place dans le téléphone pour garder cet enregistrement.'}
+  navigator.storage?.persist?.().catch(()=>{});VOIX.push({id:v.id,nom:v.nom,duree:v.duree});fini('Gardé. Touche son nom pour lancer ta voix en boucle.');mesVoix()}}
+async function chargerVoix(){const L=[];try{await base('readonly',s=>{const r=s.openCursor();r.onsuccess=()=>{const c=r.result;if(c){const{id,nom,duree}=c.value;L.push({id,nom,duree});c.continue()}};return r})}catch(e){}VOIX=L;mesVoix();micro()}
 
 // --- veilleuse
 let verrou=null,cache=0;
@@ -78,6 +131,6 @@ $('veille').onclick=e=>{if(e.target.closest('#vcmd'))return montrer();if($('vcmd
 document.addEventListener('keydown',e=>{if($('veille').hidden)return;if(e.key==='Escape')eteindre();else{montrer();if(e.key==='Tab'){e.preventDefault();(document.activeElement===$('vx')?$('lum'):$('vx')).focus()}}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(!$('veille').hidden)eveil();pas()});
 
-dessin();fabrique();
+session('playback');dessin();micro();fabrique();chargerVoix();
 if('serviceWorker'in navigator&&location.protocol==='https:'&&self===top)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
