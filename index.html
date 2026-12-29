@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nuit Douce</title>
+<meta name="claude:search" content="Une appli pour les réveils nocturnes d'un bébé : un bouton à toucher quand il se réveille, des gestes pour le rendormir, un journal des nuits, des sons doux, des berceuses, une minuterie et une veilleuse rouge. Un ourson endormi sous la lune, dans des tons sombres et chauds. Aussi appelée suivi du sommeil de bébé ou machine à bruit blanc.\">
+<meta name="description" content="Rendormir bébé quand il se réveille la nuit, et suivre ses réveils.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2b1019">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nuit Douce"><meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icones/180.png"><link rel="icon" type="image/png" href="icones/192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<section class="nuit">
+ <svg id="scene" viewBox="0 0 400 260" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Un ourson endormi sur une colline, sous la lune">
+  <defs><linearGradient id="ciel" x2="0" y2="1"><stop stop-color="#2b1019"/><stop offset="1" stop-color="#6b2a2c"/></linearGradient><clipPath id="corps"><path d="M108 226C96 176 140 146 194 150C250 152 276 186 268 226C262 244 120 246 108 226Z"/></clipPath></defs>
+  <rect x="-400" width="1200" height="260" fill="url(#ciel)"/>
+  <circle cx="296" cy="74" r="62" fill="#8a3a32" opacity=".45"/><circle cx="296" cy="74" r="40" fill="#f0b78c"/><circle cx="284" cy="64" r="7" fill="#dd9c74"/><circle cx="306" cy="86" r="10" fill="#dd9c74"/><circle cx="312" cy="60" r="4" fill="#dd9c74"/>
+  <g fill="#f0b78c"><circle cx="60" cy="50" r="2"/><circle cx="118" cy="28" r="1.6"/><circle cx="26" cy="108" r="1.6"/><circle cx="186" cy="44" r="2"/><circle cx="372" cy="132" r="1.8"/><circle cx="222" cy="20" r="1.4"/><circle cx="-60" cy="40" r="2"/><circle cx="-130" cy="90" r="1.6"/><circle cx="460" cy="50" r="2"/><circle cx="530" cy="100" r="1.6"/></g>
+  <path d="M-400 222C-250 170-120 206 0 190S210 150 300 184S560 170 800 200V260H-400Z" fill="#54202a"/>
+  <path d="M-400 242C-200 214-60 236 60 226S290 206 420 228S640 220 800 236V260H-400Z" fill="#3a1520"/>
+  <g id="ourson">
+   <path d="M108 226C96 176 140 146 194 150C250 152 276 186 268 226C262 244 120 246 108 226Z" fill="#b8693f"/>
+   <g clip-path="url(#corps)"><path d="M190 140C262 146 292 190 276 250H222C250 214 240 170 190 140Z" fill="#8f4a2e"/></g>
+   <circle cx="266" cy="218" r="12" fill="#c87a4c"/><ellipse cx="236" cy="230" rx="27" ry="14" fill="#c87a4c"/>
+   <circle cx="88" cy="150" r="19" fill="#8f4a2e"/><circle cx="88" cy="151" r="10" fill="#e8b48e"/><circle cx="158" cy="142" r="19" fill="#8f4a2e"/><circle cx="158" cy="143" r="10" fill="#e8b48e"/>
+   <ellipse cx="124" cy="186" rx="56" ry="48" fill="#c87a4c"/><ellipse cx="116" cy="204" rx="25" ry="19" fill="#f0c7a2"/><path d="M107 194C112 190 121 190 126 194C125 201 120 204 116 204S108 201 107 194Z" fill="#1c0a10"/><path d="M116 204V209M108 211Q112 215 116 209Q121 215 125 211" fill="none" stroke="#1c0a10" stroke-width="2.6" stroke-linecap="round"/>
+   <path d="M80 180Q90 189 100 181M136 181Q146 189 156 180" fill="none" stroke="#1c0a10" stroke-width="3.6" stroke-linecap="round"/><circle cx="84" cy="198" r="7" fill="#df8060" opacity=".7"/><circle cx="152" cy="198" r="7" fill="#df8060" opacity=".7"/>
+   <ellipse cx="164" cy="230" rx="30" ry="13" fill="#c87a4c"/>
+  </g>
+  <path d="M-400 246C-200 232 0 236 120 240S420 236 800 242V260H-400Z" fill="#54202a"/>
+ </svg>
+ <div class="cmd">
+  <div><h1>Nuit Douce</h1><p id="etat" aria-live="polite">Choisis un son, puis lance-le.</p></div>
+  <button id="jouer" aria-label="Lancer le son"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="ico" d="M8 5v14l11-7z"/></svg></button>
+ </div>
+ <div id="reveil"></div>
+</section>
+
+<section><h2>Ses nuits</h2>
+ <div id="journal"></div>
+ <button class="lien" id="aj" aria-expanded="false" aria-controls="ajf">Ajouter un réveil oublié</button>
+ <form id="ajf" hidden><label for="ajh">Heure du réveil<input type="time" id="ajh" required></label><label for="ajd">Durée en minutes<input type="number" id="ajd" inputmode="numeric" min="1" max="240" value="15" required></label><button class="large">Ajouter à cette nuit</button></form>
+ <button class="lien" id="cop">Copier le journal, pour le médecin par exemple</button><p class="petit" id="copm" aria-live="polite"></p>
+</section>
+
+<section><h2>Le son</h2>
+ <div class="sons" id="bruits"></div>
+ <h3>Berceuses à la boîte à musique</h3>
+ <div class="sons" id="airs"></div>
+</section>
+
+<section><h2 id="hm">S’arrête au bout de</h2>
+ <div class="seg" id="min" role="group" aria-labelledby="hm"></div>
+ <p class="petit">Le son baisse tout doucement à la fin, pour ne pas la réveiller.</p>
+ <button class="large" id="vl">Allumer la veilleuse</button>
+ <p class="petit">Une lueur rouge très douce sur tout l’écran.</p>
+</section>
+
+<section><h2>Pourquoi elle se réveille</h2>
+ <p>Tous les bébés se réveillent plusieurs fois par nuit, entre deux cycles de sommeil. Le but n’est pas de supprimer ces réveils, mais de l’aider à se rendormir. Choisis son âge.</p>
+ <div class="seg" id="age" role="group" aria-label="Son âge"></div>
+ <ul class="regles" id="conseils"></ul>
+</section>
+
+<section><h2>Le rituel du soir</h2>
+ <p>Les mêmes gestes, dans le même ordre, chaque soir. C’est la répétition qui l’aide à comprendre que la nuit arrive.</p>
+ <ul id="rituel"></ul>
+</section>
+
+<section><h2>Si elle pleure sans s’arrêter</h2>
+ <p>Tu n’en peux plus ? Pose-la sur le dos dans son lit, sors de la pièce, respire et appelle un proche. Ne secoue jamais un bébé.</p>
+ <p class="tel"><b>Allo Parents Bébé</b> <a href="tel:0800003456">0 800 00 34 56</a><span>Appel gratuit, en semaine, pour les parents d’enfants de 0 à 3 ans.</span></p>
+</section>
+
+<section><h2>Pour dormir en sécurité</h2>
+ <ul class="regles">
+  <li><b>Toujours sur le dos</b>, à plat, dans son propre lit.</li>
+  <li><b>Une turbulette</b> à sa taille. Ni couette, ni oreiller, ni peluche.</li>
+  <li><b>Une chambre entre 18 et 20 °C.</b></li>
+  <li><b>Le téléphone à plus de 2 mètres du lit</b>, au volume le plus bas qui suffit : tu dois pouvoir parler tout bas par-dessus.</li>
+ </ul>
+ <p><b>Appelle le médecin</b> si elle a de la fièvre, surtout avant 3 mois, si elle mange moins que d’habitude, si elle vomit ou si ses pleurs te semblent différents. En cas d’urgence, fais le 15 ou le 112.</p>
+ <p class="petit">Repères : ameli.fr et sante.gouv.fr. Cette appli ne remplace pas un avis médical.</p>
+</section>
+</main>
+
+<div id="veille" role="dialog" aria-modal="true" aria-label="Veilleuse" hidden>
+ <i id="lueur"></i>
+ <div id="vcmd"><p id="vet"></p><label for="lum">Lumière</label><input type="range" id="lum" min="8" max="100" value="35"><button class="large" id="vx">Éteindre la veilleuse</button><p class="petit">Touche l’écran pour cacher ou montrer ces réglages.</p></div>
+</div>
+<audio id="au" preload="auto"></audio>
+<script src="app.js"></script>
+</body>
+</html>
