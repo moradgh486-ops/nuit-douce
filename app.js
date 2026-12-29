@@ -133,7 +133,7 @@ function verifier(son,titre=''){const u=URL.createObjectURL(new Blob([son],{type
  $('essai').src=u;$('gn').value=(titre||'Ma voix '+n).slice(0,40);$('essai').onplay=()=>{if(mode!=='repos')stop()};
  const fini=m=>{$('essai').pause();URL.revokeObjectURL(u);micro(m)};
  $('re').onclick=()=>{fini();if(!titre)enregistrer()};
- $('gf').onsubmit=async e=>{e.preventDefault();const v={id:Date.now(),nom:$('gn').value.trim()||'Ma voix '+n,duree:(son.byteLength-44)/44100-2,son};
+ $('gf').onsubmit=async e=>{e.preventDefault();const v={id:Date.now(),nom:$('gn').value.trim()||'Ma voix '+n,duree:(son.byteLength-44)/44100,son};
   try{await base('readwrite',s=>s.put(v))}catch(e){return $('gm').textContent='Pas assez de place dans le téléphone pour garder cet enregistrement.'}
   navigator.storage?.persist?.().catch(()=>{});VOIX.push({id:v.id,nom:v.nom,duree:v.duree});fini('Gardé. Touche son nom pour lancer ta voix en boucle.');mesVoix()}}
 async function chargerVoix(){const L=[];try{await base('readonly',s=>{const r=s.openCursor();r.onsuccess=()=>{const c=r.result;if(c){const{id,nom,duree}=c.value;L.push({id,nom,duree});c.continue()}};return r})}catch(e){}VOIX=L;mesVoix();micro()}

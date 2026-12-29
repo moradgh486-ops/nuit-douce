@@ -62,13 +62,16 @@ function wav(x){const b=new ArrayBuffer(44+x.length*2),v=new DataView(b),s=(o,t)
  s(0,'RIFF');v.setUint32(4,36+x.length*2,true);s(8,'WAVE');s(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,SR,true);v.setUint32(28,SR*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,'data');v.setUint32(40,x.length*2,true);
  const d=new Int16Array(b,44);for(let i=0;i<x.length;i++)d[i]=Math.max(-1,Math.min(1,x[i]))*32767;return b}
 const fondu=x=>{const f=tab(FIN*SR);for(let i=0;i<f.length;i++)f[i]=x[i%x.length]*(1-i/f.length)**2;return wav(f)};
-// Voix enregistrée : silences des bords coupés, volume égalisé, deux secondes de calme avant de recommencer. Rend null si on n'entend rien.
-function voix(x){x=haut(x,70);const P=SR*.02|0,e=[];for(let i=0;i+P<=x.length;i+=P){let s=0;for(let j=0;j<P;j++)s+=x[i+j]**2;e.push(Math.sqrt(s/P))}
- const m=e.reduce((a,b)=>Math.max(a,b),0);if(m<.004)return null;const seuil=m*.06,a=e.findIndex(v=>v>seuil),b=e.findLastIndex?e.findLastIndex(v=>v>seuil):e.length-1-[...e].reverse().findIndex(v=>v>seuil);
- const d=Math.max(0,a*P-SR*.15|0),f=Math.min(x.length,(b+1)*P+SR*.4|0),y=x.slice(d,f),B=SR*.08|0;let s=0;for(const v of y)s+=v*v;
- const g=Math.min(25,.13/Math.sqrt(s/y.length));for(let i=0;i<y.length;i++)y[i]=Math.tanh(y[i]*g)*lisse(i/B)*lisse((y.length-1-i)/B);
- const z=tab(y.length+2*SR);z.set(y);return wav(z)}
-function rejouer(b){const d=new Int16Array(b,44),x=tab(d.length);for(let i=0;i<d.length;i++)x[i]=d[i]/32767;return{boucle:b,fin:fondu(x)}}
+// Début et fin du chant, sans les silences ni les petits bruits isolés (doigt qui touche « arrêter »). Rend null si on n'entend rien.
+function couper(x){const P=SR*.02|0,e=[];for(let i=0;i+P<=x.length;i+=P){let s=0;for(let j=0;j<P;j++)s+=x[i+j]**2;e.push(Math.sqrt(s/P))}
+ const o=[...e].sort((a,b)=>a-b),m=o[o.length*.97|0]||0;if(!(m>.003))return null;
+ const seuil=Math.min(m*.22,Math.max(m*.07,o[o.length*.05|0]*2.5)),K=14,tenu=[];let n=0; // un chant dure : 10 tranches sur 14, soit 0,2 s
+ for(let i=0;i<e.length;i++){n+=e[i]>seuil;if(i>=K)n-=e[i-K]>seuil;if(n>=10)tenu.push(i)}
+ if(!tenu.length)return null;let a=Math.max(0,tenu[0]-K+1),b=tenu[tenu.length-1];while(e[a]<=seuil)a++;while(e[b]<=seuil)b--;
+ const y=x.slice(Math.max(0,a*P-SR*.08|0),Math.min(x.length,(b+1)*P+SR*.2|0)),B=SR*.06|0;for(let i=0;i<y.length;i++)y[i]*=lisse(i/B)*lisse((y.length-1-i)/B);return y}
+function voix(x){const y=couper(haut(x,70));if(!y)return null;let s=0;for(const v of y)s+=v*v;const g=Math.min(25,.13/Math.sqrt(s/y.length));for(let i=0;i<y.length;i++)y[i]=Math.tanh(y[i]*g);return wav(y)}
+// Coupe à chaque lecture (les anciens enregistrements en profitent) et reprend après une courte respiration
+function rejouer(b){const d=new Int16Array(b,44),x=tab(d.length);for(let i=0;i<d.length;i++)x[i]=d[i]/32767;const y=couper(x)||x,z=tab(y.length+SR*.2|0);z.set(y);return{boucle:wav(z),fin:fondu(z)}}
 function fabriquer(nom){const x=norme(SONS[nom](),.13);
  let m=0;for(const v of x)m=Math.max(m,Math.abs(v));if(m>.95)for(let i=0;i<x.length;i++)x[i]=Math.tanh(x[i]); // jamais de crête brutale
  return{boucle:wav(x),fin:fondu(x)}}
